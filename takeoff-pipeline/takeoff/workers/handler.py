@@ -28,10 +28,15 @@ def invoke(db, job, page_no, attempt, gate):
 def lambda_handler(event, context, db):
     """Entry point shape used by the deployed function."""
     from ..api.schemas import build_job
+    from ..config import settings
+    from ..services import limiter
 
     job = build_job(
         event["job_id"], int(event["total_pages"]), int(event.get("scale", 48)),
         event.get("sheet_size", "ARCH_D"),
     )
-    measurement = invoke(db, job, int(event["page_no"]), int(event.get("attempt", 1)), event.get("gate"))
+    gate = event.get("gate")
+    if gate is None:
+        gate = limiter.shared("vision", settings.vision.max_in_flight)
+    measurement = invoke(db, job, int(event["page_no"]), int(event.get("attempt", 1)), gate)
     return {"job_id": job.job_id, "page_no": int(event["page_no"]), "area_sqft": measurement.area_sqft}

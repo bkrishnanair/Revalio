@@ -5,6 +5,7 @@ whose handler calls these functions with the decoded body, and the local
 tests call them the same way.
 """
 
+import sqlite3
 import threading
 
 from ..cache.ttl import TTLCache
@@ -31,6 +32,10 @@ def _run(db, job):
     orchestrator.wait(db, job.job_id)
 
 
+def _cache_key(db, job_id):
+    return (id(db), job_id)
+
+
 def submit_job(db, payload):
     """POST /jobs"""
     req = schemas.parse_submit(payload)
@@ -39,10 +44,15 @@ def submit_job(db, payload):
         return serializers.job_row(repo_jobs.get(db, job.job_id))
 
     # Create the row synchronously so the caller can poll immediately.
-    repo_jobs.create(db, job)
+    try:
+        repo_jobs.create(db, job)
+    except sqlite3.IntegrityError:
+        return serializers.job_row(repo_jobs.get(db, job.job_id))
+
+    _status_cache.invalidate(_cache_key(db, job.job_id))
     done = threading.Event()
     with _runs_lock:
-        _runs[job.job_id] = done
+        _runs[_cache_key(db, job.job_id)] = done
 
     def target():
         try:
@@ -58,12 +68,13 @@ def submit_job(db, payload):
 
 def get_job(db, job_id):
     """GET /jobs/{job_id}"""
-    cached = _status_cache.get(job_id)
+    key = _cache_key(db, job_id)
+    cached = _status_cache.get(key)
     if cached is not None:
         return cached
     row = repo_jobs.get(db, job_id)
     body = serializers.job_row(row)
-    _status_cache.put(job_id, body)
+    _status_cache.put(key, body)
     return body
 
 
@@ -78,12 +89,13 @@ def get_totals(db, job_id):
 def wait(db, job_id, timeout_s=None):
     """Block until the job's run finishes. Test helper; the API itself never
     blocks."""
+    key = _cache_key(db, job_id)
     with _runs_lock:
-        done = _runs.get(job_id)
+        done = _runs.get(key)
     if done is None:
         raise NotFound(job_id)
     if timeout_s is None:
         timeout_s = float(settings.scheduler.completion_timeout_s) + 5.0
     done.wait(timeout_s)
-    _status_cache.invalidate(job_id)
+    _status_cache.invalidate(key)
     return get_job(db, job_id)
