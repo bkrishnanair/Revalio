@@ -30,3 +30,9 @@ def test_env_overrides_file(tmp_path):
 def test_unset_flag_defaults_off(tmp_path):
     s = loader.load(path=tmp_path / "missing.toml", environ={})
     assert s.section("flags").get("nope", False) is False
+
+
+def test_repo_settings_enables_shared_gate():
+    s = loader.load(environ={})
+    assert s.flags.shared_gate is True
+

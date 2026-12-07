@@ -11,7 +11,6 @@ timezone = "America/Chicago"
 
 [vision]
 max_in_flight = 10
-shared_gate = true
 timeout_s = 2.0
 
 [scheduler]
@@ -35,3 +34,4 @@ measurement_cache = true
 progress_events = true
 strict_schema = true
 legacy_runner = false
+shared_gate = true

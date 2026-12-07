@@ -1,3 +1,4 @@
+import threading
 from unittest.mock import patch
 
 from takeoff.api.schemas import build_job
@@ -6,8 +7,9 @@ from takeoff.core.models import Measurement
 from takeoff.core.retry import RetryPolicy
 from takeoff.scheduler import backoff, dispatcher
 from takeoff.scheduler.orchestrator import run_job
-from takeoff.services import limiter
+from takeoff.services import limiter, metrics, vision
 from takeoff.storage import repo_jobs
+from takeoff.storage.db import Database
 
 
 def test_small_job_completes(db):
@@ -48,3 +50,30 @@ def test_transient_errors_are_retried_then_succeed(db):
         ok = dispatcher.run_page(db, job, 1, limiter.local(1), policy)
     assert ok is True
     assert invoke.call_count == 3
+
+
+def test_concurrent_jobs_share_vision_gate():
+    limiter.reset_registry()
+    specs = [("cg-1", 31, "ARCH_A"), ("cg-2", 32, "ARCH_B"), ("cg-3", 33, "ARCH_C"), ("cg-4", 34, "ARCH_D")]
+    dbs = [Database() for _ in specs]
+    rows = [None] * len(specs)
+
+    def target(i):
+        jid, pages, sheet = specs[i]
+        rows[i] = run_job(dbs[i], jid, pages, scale=48, sheet_size=sheet)
+
+    try:
+        with patch("takeoff.workers.page_worker.progress.publish"):
+            threads = [threading.Thread(target=target, args=(i,)) for i in range(len(specs))]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+    finally:
+        for d in dbs:
+            d.close()
+
+    assert vision.SERVICE.throttled_count == 0
+    assert metrics.counter("vision.throttled") == 0
+    assert all(r["status"] == "complete" for r in rows)
+

@@ -21,7 +21,7 @@ MEASUREMENT_CACHE = _flag("measurement_cache", True)
 PROGRESS_EVENTS = _flag("progress_events", True)
 STRICT_SCHEMA = _flag("strict_schema", True)
 LEGACY_RUNNER = _flag("legacy_runner", False)
-SHARED_GATE = _flag("shared_gate", False)
+SHARED_GATE = _flag("shared_gate", True)
 
 
 def snapshot():

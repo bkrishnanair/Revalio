@@ -34,7 +34,7 @@ DEFAULTS = {
         "progress_events": True,
         "strict_schema": True,
         "legacy_runner": False,
-        "shared_gate": False,
+        "shared_gate": True,
     },
     "display": {
         "units": "sqft",
