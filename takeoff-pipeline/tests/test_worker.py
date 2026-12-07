@@ -83,3 +83,22 @@ def test_progress_publish_failure_does_not_duplicate_or_fail_page(db):
     assert totals.job_total(db, "w-7") == pytest.approx(400.0)
     assert repo_pages.count_by_status(db, "w-7") == {"done": 40}
 
+
+def test_sheet_labels_and_rendered_bytes_are_unique_up_to_max_pages():
+    assert render.sheet_label(1) == "A-01"
+    assert render.sheet_label(150) == "B-51"
+
+    job = build_job("w-500", 500)
+    seen_labels = {}
+    seen_bytes = {}
+    for page_no in range(1, 501):
+        lbl = render.sheet_label(page_no)
+        assert not lbl.endswith("-00"), f"page {page_no} produced zero-indexed label {lbl}"
+        assert lbl not in seen_labels, f"page {page_no} collided with page {seen_labels[lbl]} on {lbl}"
+        seen_labels[lbl] = page_no
+        if page_no % render.CORRUPT_EVERY != 0:
+            data = render.render_page(job, page_no).data
+            assert data not in seen_bytes, f"page {page_no} rendered same bytes as page {seen_bytes[data]}"
+            seen_bytes[data] = page_no
+
+
