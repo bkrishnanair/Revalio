@@ -98,4 +98,5 @@ class Database(object):
         return rows[0] if rows else None
 
     def close(self):
-        self._conn.close()
+        with self._lock:
+            self._conn.close()

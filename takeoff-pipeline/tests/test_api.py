@@ -80,8 +80,9 @@ def test_status_cache_does_not_leak_across_databases():
             assert app.get_job(db1, "shared-id")["total_pages"] == 2
 
             app.submit_job(db2, {"job_id": "shared-id", "total_pages": 4})
-            assert app.get_job(db2, "shared-id")["total_pages"] == 4
+            got = app.get_job(db2, "shared-id")
             app.wait(db2, "shared-id")
+            assert got["total_pages"] == 4
     finally:
         db1.close()
         db2.close()
