@@ -5,10 +5,11 @@ from takeoff.api.schemas import build_job
 from takeoff.core.errors import RenderError, VisionUnavailable
 from takeoff.core.models import Measurement
 from takeoff.core.retry import RetryPolicy
-from takeoff.scheduler import backoff, dispatcher
+from takeoff.reporting import totals
+from takeoff.scheduler import backoff, completion, dispatcher
 from takeoff.scheduler.orchestrator import run_job
 from takeoff.services import limiter, metrics, vision
-from takeoff.storage import repo_jobs
+from takeoff.storage import repo_jobs, repo_pages
 from takeoff.storage.db import Database
 
 
@@ -76,4 +77,15 @@ def test_concurrent_jobs_share_vision_gate():
     assert vision.SERVICE.throttled_count == 0
     assert metrics.counter("vision.throttled") == 0
     assert all(r["status"] == "complete" for r in rows)
+
+
+def test_corrupt_page_settles_job_instead_of_hanging(db):
+    assert completion.is_settled({"pages_done": 119, "pages_failed": 1, "total_pages": 120}) is True
+    row = run_job(db, "s-120", 120, scale=48, sheet_size="ARCH_D")
+    assert row["status"] == "complete"
+    assert row["pages_done"] == 119
+    assert row["pages_failed"] == 1
+    assert totals.measured_pages(db, "s-120") == 119
+    assert repo_pages.count_by_status(db, "s-120") == {"done": 119, "failed": 1}
+
 
