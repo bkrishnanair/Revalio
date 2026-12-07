@@ -12,11 +12,11 @@ def new_invocation_id():
     return uuid.uuid4().hex
 
 
-def receipt(job_id, page_no, invocation_id):
+def receipt(job_id, page_no, invocation_id=None):
     """Receipt for one stored page result.
 
-    Receipts are the primary key of the results table and are what make the
-    at-least-once delivery from the orchestrator safe to store.
+    Keyed by (job_id, page_no) so at-least-once retries or redeliveries
+    collide on the primary key instead of recording duplicate rows.
     """
-    raw = "/".join((str(job_id), str(page_no), str(invocation_id)))
+    raw = "/".join((str(job_id), str(page_no)))
     return hashlib.blake2b(raw.encode("utf-8"), digest_size=12).hexdigest()

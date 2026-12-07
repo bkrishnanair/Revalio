@@ -24,6 +24,13 @@ def test_duplicate_receipt_is_not_stored_twice(db):
     assert repo_results.count(db, "st-2") == 1
 
 
+def test_duplicate_job_page_is_not_stored_twice_even_with_distinct_receipts(db):
+    repo_jobs.create(db, build_job("st-2b", 1))
+    assert repo_results.record(db, "r1", "st-2b", 1, 10.0) is True
+    assert repo_results.record(db, "r2", "st-2b", 1, 10.0) is False
+    assert repo_results.count(db, "st-2b") == 1
+
+
 def test_page_rows_are_created_with_the_job(db):
     repo_jobs.create(db, build_job("st-3", 5))
     assert repo_pages.count_by_status(db, "st-3") == {"pending": 5}

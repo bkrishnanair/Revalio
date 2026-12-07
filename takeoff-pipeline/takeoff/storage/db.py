@@ -37,7 +37,8 @@ CREATE TABLE IF NOT EXISTS results (
     job_id     TEXT NOT NULL,
     page_no    INTEGER NOT NULL,
     area_sqft  REAL NOT NULL,
-    source     TEXT NOT NULL DEFAULT 'vision'
+    source     TEXT NOT NULL DEFAULT 'vision',
+    UNIQUE (job_id, page_no)
 );
 CREATE INDEX IF NOT EXISTS results_by_job ON results (job_id, page_no);
 """
