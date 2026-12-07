@@ -21,7 +21,7 @@ _misses = 0
 
 def key_for(job, page):
     """Memo key for one page of a set."""
-    return "{}:{}".format(job.fingerprint, page.page_no)
+    return "{}:{}:{}:{}".format(job.fingerprint, page.sheet_size, page.scale, page.page_no)
 
 
 def get(key):
